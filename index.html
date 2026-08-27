@@ -1,0 +1,658 @@
+<title>Sweden EV Intelligence</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #030B18; color: #B0CFEE;
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    font-size: 14px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1120px; margin: 0 auto; padding: 22px 18px 48px; }
+
+  header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+  header h1 { font-size: 19px; font-weight: 600; color: #E0F0FF; letter-spacing: -0.01em; }
+  .header-sub { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: #3A6A9E; letter-spacing: 0.07em; text-transform: uppercase; }
+
+  .kpi-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 18px; }
+  .kpi { background: #071120; border: 1px solid #112040; border-radius: 8px; padding: 12px 14px; }
+  .kpi-value { font-family: 'IBM Plex Mono', monospace; font-size: 21px; font-weight: 500; color: #00E5FF; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .kpi-label { font-size: 11px; color: #4A7A9E; margin-top: 3px; }
+
+  .main { display: grid; grid-template-columns: 502px 1fr; gap: 14px; align-items: start; }
+
+  .left-panel { display: flex; flex-direction: column; gap: 10px; }
+
+  .mode-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .mode-group { display: flex; flex-direction: column; gap: 4px; }
+  .mode-group-label {
+    font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.10em;
+    text-transform: uppercase; color: #2A4A6A; padding-left: 2px;
+  }
+  .mode-btns { display: flex; border: 1px solid #112040; border-radius: 7px; overflow: hidden; }
+  .mode-btn {
+    padding: 6px 13px; font-family: 'IBM Plex Mono', monospace; font-size: 10.5px;
+    letter-spacing: 0.04em; text-transform: uppercase; border: none; cursor: pointer;
+    transition: all 0.15s; background: transparent; color: #4A7A9E;
+    border-right: 1px solid #112040;
+  }
+  .mode-btn:last-child { border-right: none; }
+  .mode-btn.active { background: #112040; color: #E0F0FF; }
+  .mode-btn.active-insight { background: #1A1200; color: #FF9500; }
+  .mode-divider { width: 1px; background: #112040; align-self: stretch; margin: 4px 0; }
+
+  .canvas-wrap { background: #071120; border: 1px solid #112040; border-radius: 10px; overflow: hidden; position: relative; }
+  #mapCanvas { display: block; cursor: crosshair; }
+
+  .tooltip {
+    position: absolute; pointer-events: none;
+    background: #0A1828; border: 1px solid #1A3A5E; border-radius: 7px;
+    padding: 9px 12px; font-size: 12px; white-space: nowrap;
+    opacity: 0; transition: opacity 0.1s; z-index: 10;
+  }
+  .tooltip.visible { opacity: 1; }
+  .tt-name { font-weight: 600; color: #E0F0FF; margin-bottom: 3px; }
+  .tt-val { font-family: 'IBM Plex Mono', monospace; font-size: 13px; }
+  .tt-sub { color: #4A7A9E; font-size: 11px; margin-top: 2px; }
+
+  /* Detail card (county click) */
+  #detail-card {
+    background: #071120; border: 1px solid #1A3A5E; border-radius: 10px;
+    padding: 14px 16px; display: none; animation: slideIn 0.2s ease;
+  }
+  #detail-card.visible { display: block; }
+  @keyframes slideIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:translateY(0); } }
+  .dc-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .dc-name { font-size: 15px; font-weight: 600; color: #E0F0FF; }
+  .dc-close { background: none; border: none; color: #4A7A9E; cursor: pointer; font-size: 16px; line-height: 1; padding: 0; }
+  .dc-close:hover { color: #B0CFEE; }
+  .dc-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .dc-stat { background: #0B1A2E; border-radius: 6px; padding: 8px 10px; }
+  .dc-stat-val { font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .dc-stat-label { font-size: 10px; color: #4A7A9E; margin-top: 2px; }
+
+  /* Right panel */
+  .right-panel { display: flex; flex-direction: column; gap: 12px; }
+  .card { background: #071120; border: 1px solid #112040; border-radius: 10px; padding: 14px; }
+  .card-title { font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.10em; text-transform: uppercase; color: #3A6A9E; margin-bottom: 12px; }
+
+  .tab-row { display: flex; gap: 0; border: 1px solid #112040; border-radius: 7px; overflow: hidden; margin-bottom: 12px; }
+  .tab-btn {
+    flex: 1; padding: 7px 4px; font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+    letter-spacing: 0.04em; text-transform: uppercase; border: none; cursor: pointer;
+    transition: all 0.15s; background: transparent; color: #4A7A9E;
+    border-right: 1px solid #112040;
+  }
+  .tab-btn:last-child { border-right: none; }
+  .tab-btn.active { background: #112040; color: #E0F0FF; }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* County list */
+  .county-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .county-bar-wrap { display: flex; align-items: center; gap: 7px; }
+  .county-name { font-size: 12px; color: #B0CFEE; white-space: nowrap; min-width: 118px; }
+  .county-bar-bg { flex: 1; height: 5px; background: #112040; border-radius: 3px; overflow: hidden; }
+  .county-bar-fill { height: 100%; border-radius: 3px; }
+  .county-val { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #4A7A9E; text-align: right; min-width: 52px; font-variant-numeric: tabular-nums; }
+
+  .x-labels { display: flex; justify-content: space-between; padding-top: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 9px; color: #3A5A7A; }
+
+  @media (max-width: 820px) {
+    .main { grid-template-columns: 1fr; }
+    .kpi-strip { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+
+<div class="page">
+  <header>
+    <h1>⚡ Sweden EV Intelligence</h1>
+    <span class="header-sub">Nobil · Trafikanalys · EAFO · AFIR — 2025–2026</span>
+  </header>
+
+  <div class="kpi-strip">
+    <div class="kpi"><div class="kpi-value">432,709</div><div class="kpi-label">Electric passenger cars</div></div>
+    <div class="kpi"><div class="kpi-value">9,363</div><div class="kpi-label">Public charge points</div></div>
+    <div class="kpi"><div class="kpi-value">2,336</div><div class="kpi-label">Electric buses</div></div>
+    <div class="kpi"><div class="kpi-value">1,843</div><div class="kpi-label">Electric heavy lorries</div></div>
+    <div class="kpi"><div class="kpi-value">#2</div><div class="kpi-label">BEV share in Europe</div></div>
+  </div>
+
+  <div class="main">
+    <div class="left-panel">
+      <div class="mode-row">
+        <div class="mode-group">
+          <span class="mode-group-label">Fleet</span>
+          <div class="mode-btns">
+            <button class="mode-btn active" id="m-evs"     onclick="setMode('evs')">EV Cars</button>
+            <button class="mode-btn"        id="m-chargers" onclick="setMode('chargers')">Chargers</button>
+            <button class="mode-btn"        id="m-buses"    onclick="setMode('buses')">Buses</button>
+            <button class="mode-btn"        id="m-lorries"  onclick="setMode('lorries')">Lorries</button>
+          </div>
+        </div>
+        <div class="mode-group">
+          <span class="mode-group-label">Infrastructure</span>
+          <div class="mode-btns">
+            <button class="mode-btn" id="m-stress" onclick="setMode('stress')">Charger Load</button>
+          </div>
+        </div>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="mapCanvas" width="502" height="486"></canvas>
+        <div class="tooltip" id="tooltip">
+          <div class="tt-name" id="tt-name"></div>
+          <div class="tt-val"  id="tt-val"></div>
+          <div class="tt-sub"  id="tt-sub"></div>
+        </div>
+      </div>
+      <div id="detail-card">
+        <div class="dc-header">
+          <span class="dc-name" id="dc-name"></span>
+          <button class="dc-close" onclick="closeDetail()">✕</button>
+        </div>
+        <div class="dc-grid" id="dc-grid"></div>
+      </div>
+    </div>
+
+    <div class="right-panel">
+      <div class="card">
+        <div class="tab-row">
+          <button class="tab-btn active" id="t-rank"  onclick="setTab('rank')">Rankings</button>
+          <button class="tab-btn"        id="t-trend" onclick="setTab('trend')">Monthly Trend</button>
+          <button class="tab-btn"        id="t-eu"    onclick="setTab('eu')">EU Compare</button>
+        </div>
+
+        <!-- Rankings -->
+        <div class="tab-panel active" id="panel-rank">
+          <div class="card-title" id="rank-title">Top counties — EV cars</div>
+          <div id="county-list"></div>
+        </div>
+
+        <!-- Monthly Trend -->
+        <div class="tab-panel" id="panel-trend">
+          <div class="card-title">New EV registrations — Sweden 2025–2026</div>
+          <canvas id="trendCanvas" width="380" height="190"></canvas>
+          <div class="x-labels" id="trend-xlabels"></div>
+          <div style="display:flex;gap:16px;margin-top:8px;font-size:11px;color:#4A7A9E">
+            <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:2px;background:#00E5FF;display:inline-block;border-radius:1px"></span>BEV</span>
+            <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:2px;background:#A855F7;display:inline-block;border-radius:1px"></span>Plug-in Hybrid</span>
+          </div>
+        </div>
+
+        <!-- EU Compare -->
+        <div class="tab-panel" id="panel-eu">
+          <div class="card-title">BEV share of passenger fleet — Europe 2025</div>
+          <canvas id="euCanvas" width="380" height="230"></canvas>
+          <div style="font-size:10px;color:#3A5A7A;margin-top:6px;font-family:'IBM Plex Mono',monospace">Source: EAFO 2025 · M1 passenger cars only</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Data ──────────────────────────────────────────────────────────────────
+const COUNTIES = [
+  { name:'Stockholm',       lat:59.33, lng:18.07, evs:172125, chargers:2227, buses:556,  lorries:598 },
+  { name:'Västra Götaland', lat:57.96, lng:12.85, evs:68965,  chargers:1544, buses:812,  lorries:449 },
+  { name:'Skåne',           lat:55.99, lng:13.59, evs:47437,  chargers:1011, buses:340,  lorries:258 },
+  { name:'Halland',         lat:56.83, lng:12.80, evs:14906,  chargers:273,  buses:26,   lorries:50  },
+  { name:'Jönköping',       lat:57.78, lng:14.16, evs:14025,  chargers:420,  buses:0,    lorries:86  },
+  { name:'Uppsala',         lat:59.86, lng:17.64, evs:12823,  chargers:236,  buses:36,   lorries:60  },
+  { name:'Östergötland',    lat:58.42, lng:15.62, evs:10800,  chargers:301,  buses:29,   lorries:75  },
+  { name:'Södermanland',    lat:59.10, lng:16.53, evs:9023,   chargers:219,  buses:38,   lorries:24  },
+  { name:'Örebro',          lat:59.27, lng:15.21, evs:8500,   chargers:293,  buses:0,    lorries:56  },
+  { name:'Västmanland',     lat:59.61, lng:16.55, evs:8168,   chargers:209,  buses:24,   lorries:24  },
+  { name:'Västerbotten',    lat:65.33, lng:17.50, evs:7531,   chargers:183,  buses:41,   lorries:21  },
+  { name:'Dalarna',         lat:60.73, lng:15.13, evs:7374,   chargers:384,  buses:27,   lorries:16  },
+  { name:'Gävleborg',       lat:61.30, lng:16.45, evs:6694,   chargers:298,  buses:73,   lorries:11  },
+  { name:'Värmland',        lat:59.73, lng:13.23, evs:6660,   chargers:298,  buses:56,   lorries:41  },
+  { name:'Västernorrland',  lat:62.87, lng:17.72, evs:6175,   chargers:206,  buses:16,   lorries:17  },
+  { name:'Kronoberg',       lat:56.88, lng:14.81, evs:6070,   chargers:253,  buses:0,    lorries:8   },
+  { name:'Norrbotten',      lat:66.83, lng:20.30, evs:6045,   chargers:177,  buses:4,    lorries:12  },
+  { name:'Kalmar',          lat:56.98, lng:16.04, evs:5997,   chargers:304,  buses:142,  lorries:11  },
+  { name:'Blekinge',        lat:56.27, lng:15.08, evs:4150,   chargers:181,  buses:0,    lorries:6   },
+  { name:'Jämtland',        lat:63.06, lng:14.94, evs:3199,   chargers:243,  buses:116,  lorries:16  },
+  { name:'Gotland',         lat:57.50, lng:18.47, evs:1672,   chargers:103,  buses:0,    lorries:3   },
+];
+COUNTIES.forEach(c => c.stress = Math.round(c.evs / c.chargers * 10) / 10);
+
+const MONTHLY = {
+  labels: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar','Apr','May','Jun','Jul'],
+  years:  ['25','25','25','25','25','25','25','25','25','25','25','25','26','26','26','26','26','26','26'],
+  bev:  [5722,6928,8435,8606,9526,10845,6224,6790,9658,8772,8539,10320,6750,7686,10926,9886,10770,13062,8004],
+  phev: [4513,5133,6339,6849,6811,7298,4865,5159,7667,7166,5299,6124,3630,4948,6545,5843,6680,7580,4489],
+};
+
+const EU = [
+  { country:'Denmark',     share:0.1856, fleet:540981  },
+  { country:'Sweden',      share:0.0859, fleet:432709, highlight:true },
+  { country:'Belgium',     share:0.0730, fleet:447937  },
+  { country:'Netherlands', share:0.0723, fleet:680605  },
+  { country:'Austria',     share:0.0488, fleet:257717  },
+  { country:'Germany',     share:0.0435, fleet:2151350 },
+  { country:'Finland',     share:0.0431, fleet:164705  },
+  { country:'France',      share:0.0388, fleet:1543440 },
+  { country:'Spain',       share:0.0105, fleet:281653  },
+  { country:'Italy',       share:0.0089, fleet:372693  },
+];
+
+const OUTLINE = [
+  [55.35,12.60],[55.38,12.85],[55.43,13.82],[55.71,14.28],
+  [56.17,14.86],[56.16,15.59],[56.66,16.36],[57.76,16.64],
+  [58.00,16.80],[58.59,16.18],[58.90,17.90],[59.20,18.60],
+  [59.76,18.71],[60.10,18.70],[60.67,17.14],[62.39,17.31],
+  [62.63,17.94],[63.29,18.72],[63.83,20.26],[64.75,21.00],
+  [65.58,22.15],[65.83,24.14],[67.00,23.70],[68.00,21.50],
+  [68.44,19.00],[69.10,20.00],[69.06,18.10],[68.50,17.50],
+  [68.00,16.00],[67.50,14.50],[66.00,14.40],[65.00,14.40],
+  [64.00,13.80],[63.00,12.50],[62.00,12.40],[61.00,12.40],
+  [60.00,12.10],[59.60,11.80],[59.00,11.20],[58.40,11.20],
+  [57.70,11.60],[57.00,12.10],[56.50,12.50],[56.27,12.65],
+  [55.69,12.97],[55.35,12.60],
+];
+
+// ── Projection ────────────────────────────────────────────────────────────
+const OX = 195, OY = 160, SCALE = 22;
+function proj(lat, lng, h = 0) {
+  const mx = (lng - 10.9) * SCALE, my = (69.1 - lat) * SCALE;
+  return { x: OX + mx*0.80 - my*0.32, y: OY + mx*0.18 + my*0.68 - h };
+}
+
+// ── Color per mode ────────────────────────────────────────────────────────
+function modeRgb(t, mode) {
+  switch (mode) {
+    case 'evs':      return `${Math.round(26-26*t)},${Math.round(78+151*t)},${Math.round(216+39*t)}`;   // blue→cyan
+    case 'chargers': return `${Math.round(140+115*t)},${Math.round(30+30*t)},${Math.round(210-60*t)}`;  // purple→magenta
+    case 'stress':   return `${Math.round(180+75*t)},${Math.round(80+80*t)},${Math.round(20-20*t)}`;    // dark amber→bright amber
+    case 'buses':    return `${Math.round(0+10*t)},${Math.round(160+95*t)},${Math.round(160+95*t)}`;    // dark teal→bright teal
+    case 'lorries':  return `${Math.round(200+55*t)},${Math.round(120+80*t)},${Math.round(0+20*t)}`;    // amber→gold
+  }
+}
+function modeLabel(mode) {
+  return { evs:'EV cars', chargers:'charge points', stress:'charger load', buses:'electric buses', lorries:'electric lorries' }[mode];
+}
+
+// ── State ─────────────────────────────────────────────────────────────────
+let mode = 'evs', hovIdx = -1, animF = 0, activeTab = 'rank';
+
+function getVal(c) {
+  return { evs:c.evs, chargers:c.chargers, stress:c.stress, buses:c.buses, lorries:c.lorries }[mode];
+}
+
+// ── Map drawing ───────────────────────────────────────────────────────────
+const canvas = document.getElementById('mapCanvas');
+const ctx    = canvas.getContext('2d');
+
+function drawMap() {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#071120'; ctx.fillRect(0,0,W,H);
+
+  // Grid
+  ctx.save(); ctx.strokeStyle = '#0E2040'; ctx.lineWidth = 0.5;
+  for (let lat=56; lat<=69; lat+=2) {
+    ctx.beginPath();
+    for (let lng=10.5; lng<=25; lng+=0.8) { const p=proj(lat,lng); lng===10.5?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y); }
+    ctx.stroke();
+  }
+  for (let lng=12; lng<=24; lng+=2) {
+    ctx.beginPath();
+    for (let lat=55; lat<=70; lat+=0.5) { const p=proj(lat,lng); lat===55?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y); }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Sweden fill
+  ctx.save();
+  ctx.beginPath();
+  OUTLINE.forEach(([lat,lng],i) => { const p=proj(lat,lng); i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y); });
+  ctx.closePath();
+  ctx.fillStyle = '#091828'; ctx.fill();
+  ctx.strokeStyle = '#1A3A5E'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.restore();
+
+  const vals = COUNTIES.map(getVal);
+  const maxVal = Math.max(...vals);
+  const pulse = 0.88 + 0.12 * Math.sin(animF * 0.035);
+
+  // Sort back→front
+  const sorted = COUNTIES.map((c,i) => ({ c, i, py: proj(c.lat,c.lng).y })).sort((a,b) => a.py - b.py);
+
+  sorted.forEach(({ c, i }) => {
+    const val = getVal(c);
+    const t   = val / maxVal;
+    const h   = Math.max(5, t * 175);
+    const base = proj(c.lat, c.lng);
+    const top  = { x: base.x, y: base.y - h };
+    const rgb  = modeRgb(t, mode);
+    const isH  = i === hovIdx;
+    const glow = isH ? 30 : 12 * (t > 0.5 ? pulse : 1);
+
+    ctx.save();
+
+    // Base glow
+    ctx.beginPath();
+    ctx.ellipse(base.x, base.y+2, 10*t+4, 3, 0, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(${rgb},0.12)`; ctx.fill();
+
+    // Spike
+    ctx.shadowBlur = glow; ctx.shadowColor = `rgba(${rgb},0.9)`;
+    const grad = ctx.createLinearGradient(base.x, base.y, top.x, top.y);
+    grad.addColorStop(0, `rgba(${rgb},0.20)`);
+    grad.addColorStop(0.5, `rgba(${rgb},0.65)`);
+    grad.addColorStop(1, `rgba(${rgb},1)`);
+    ctx.strokeStyle = grad; ctx.lineWidth = isH ? 3.5 : 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(base.x,base.y); ctx.lineTo(top.x,top.y); ctx.stroke();
+
+    // Cap
+    ctx.shadowBlur = isH ? 30 : 18*(t>0.5?pulse:1);
+    ctx.beginPath(); ctx.arc(top.x, top.y, isH ? 6 : Math.max(2.5, t*5+1.5), 0, Math.PI*2);
+    ctx.fillStyle = `rgba(${rgb},1)`; ctx.fill();
+
+    // Hover ring
+    if (isH) {
+      ctx.shadowBlur = 0;
+      ctx.beginPath(); ctx.arc(top.x, top.y, 11, 0, Math.PI*2);
+      ctx.strokeStyle = `rgba(${rgb},0.35)`; ctx.lineWidth = 1; ctx.stroke();
+    }
+    ctx.restore();
+  });
+
+  // Labels — show all 21 counties, offset to avoid spike overlap
+  // Each entry: [county name, side: 'L'|'R'|'C', dx, dy]
+  const LABEL_CFG = {
+    'Stockholm':       ['R', 10, -4],
+    'Västra Götaland': ['L',-10, 10],
+    'Skåne':           ['L',-10, 10],
+    'Halland':         ['L',-10, 10],
+    'Jönköping':       ['R', 10,  8],
+    'Uppsala':         ['R', 10, -4],
+    'Östergötland':    ['R', 10,  8],
+    'Södermanland':    ['L',-10, 10],
+    'Örebro':          ['L',-10, 10],
+    'Västmanland':     ['R', 10,  8],
+    'Västerbotten':    ['R', 10, -4],
+    'Dalarna':         ['L',-10,  8],
+    'Gävleborg':       ['R', 10,  8],
+    'Värmland':        ['L',-10,  8],
+    'Västernorrland':  ['R', 10,  8],
+    'Kronoberg':       ['R', 10,  8],
+    'Norrbotten':      ['L',-10,  8],
+    'Kalmar':          ['R', 10,  8],
+    'Blekinge':        ['R', 10, 10],
+    'Jämtland':        ['L',-10,  8],
+    'Gotland':         ['R', 10,  8],
+  };
+  const vals2 = COUNTIES.map(getVal), maxV2 = Math.max(...vals2);
+  COUNTIES.forEach(c => {
+    const cfg = LABEL_CFG[c.name] || ['R', 10, 8];
+    const [side, dx, dy] = cfg;
+    const val = getVal(c), t = val / maxV2;
+    const h = Math.max(5, t * 175);
+    const base = proj(c.lat, c.lng);
+    const topY = base.y - h;
+    // Anchor: beside the top of the spike
+    const ax = base.x + dx;
+    const ay = topY + dy;
+    ctx.save();
+    ctx.font = '9px "IBM Plex Mono"';
+    // Brighter for higher-value counties
+    const alpha = 0.28 + t * 0.55;
+    ctx.fillStyle = `rgba(176,207,238,${alpha.toFixed(2)})`;
+    ctx.textAlign = side === 'L' ? 'right' : side === 'R' ? 'left' : 'center';
+    // Short name: first word only, except a few exceptions
+    const short = c.name === 'Västra Götaland' ? 'VG' :
+                  c.name === 'Västernorrland'   ? 'V.norrland' :
+                  c.name === 'Västerbotten'     ? 'V.botten' :
+                  c.name === 'Södermanland'     ? 'Söderm.' :
+                  c.name === 'Östergötland'     ? 'Österg.' :
+                  c.name === 'Västmanland'      ? 'Västm.' :
+                  c.name.split(' ')[0];
+    ctx.fillText(short, ax, ay);
+    ctx.restore();
+  });
+
+  // Mode label
+  ctx.save();
+  ctx.font = '500 10px "IBM Plex Mono"'; ctx.fillStyle = '#3A5A7A'; ctx.textAlign = 'right';
+  ctx.fillText(modeLabel(mode).toUpperCase(), W-10, H-10); ctx.restore();
+}
+
+// ── Hover ─────────────────────────────────────────────────────────────────
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+  const my = (e.clientY - rect.top)  * (canvas.height / rect.height);
+  const vals = COUNTIES.map(getVal), maxVal = Math.max(...vals);
+
+  let found = -1, best = 999;
+  COUNTIES.forEach((c, i) => {
+    const base = proj(c.lat,c.lng);
+    const h = Math.max(5, (getVal(c)/maxVal)*175);
+    const top = { x:base.x, y:base.y-h };
+    for (let f=0; f<=1; f+=0.1) {
+      const d = Math.hypot(mx-(base.x+(top.x-base.x)*f), my-(base.y+(top.y-base.y)*f));
+      if (d < best && d < 14) { best = d; found = i; }
+    }
+  });
+  hovIdx = found;
+
+  const tt = document.getElementById('tooltip');
+  if (found >= 0) {
+    const c = COUNTIES[found], val = getVal(c);
+    document.getElementById('tt-name').textContent = c.name;
+    document.getElementById('tt-val').textContent  = val.toLocaleString('sv-SE') + (mode==='stress' ? ' EVs/charger' : ' ' + modeLabel(mode));
+    document.getElementById('tt-sub').textContent  =
+      mode==='stress' ? `${c.evs.toLocaleString('sv-SE')} EVs · ${c.chargers} chargers` :
+      mode==='evs'    ? `${((c.evs/432709)*100).toFixed(1)}% of national EV fleet` :
+      mode==='chargers'?`${c.chargers} Nobil stations · ${((c.evs/c.chargers)).toFixed(0)} EVs/charger` :
+      `${c.evs.toLocaleString('sv-SE')} total EVs in county`;
+
+    const base = proj(c.lat,c.lng);
+    const h = Math.max(5, (val / Math.max(...COUNTIES.map(getVal)))*175);
+    const scX = rect.width/canvas.width, scY = rect.height/canvas.height;
+    tt.style.left = (base.x*scX + 14) + 'px';
+    tt.style.top  = ((base.y-h)*scY - 8) + 'px';
+    tt.classList.add('visible');
+  } else {
+    tt.classList.remove('visible');
+  }
+});
+canvas.addEventListener('mouseleave', () => { hovIdx=-1; document.getElementById('tooltip').classList.remove('visible'); });
+
+// Click county → detail card
+canvas.addEventListener('click', e => {
+  if (hovIdx < 0) return;
+  const c = COUNTIES[hovIdx];
+  document.getElementById('dc-name').textContent = c.name;
+  const rgb = (t) => { const v=modeRgb(t,mode); return `rgb(${v})`; };
+  const maxEv=Math.max(...COUNTIES.map(x=>x.evs));
+  const maxCh=Math.max(...COUNTIES.map(x=>x.chargers));
+  const maxSt=Math.max(...COUNTIES.map(x=>x.stress));
+  const maxBu=Math.max(...COUNTIES.map(x=>x.buses));
+  const maxLo=Math.max(...COUNTIES.map(x=>x.lorries));
+  document.getElementById('dc-grid').innerHTML = [
+    { label:'EV Cars',    val:c.evs.toLocaleString('sv-SE'),      col:'#00E5FF', t:c.evs/maxEv },
+    { label:'Chargers',   val:c.chargers.toLocaleString('sv-SE'), col:'#C040F0', t:c.chargers/maxCh },
+    { label:'Stress',     val:c.stress+' /chgr',                  col:'#FF9500', t:c.stress/maxSt },
+    { label:'El Buses',   val:c.buses.toLocaleString('sv-SE'),    col:'#00E5B0', t:c.buses/maxBu },
+    { label:'El Lorries', val:c.lorries.toLocaleString('sv-SE'),  col:'#FFB800', t:c.lorries/maxLo },
+  ].map(s => `
+    <div class="dc-stat" style="border-left:3px solid ${s.col}">
+      <div class="dc-stat-val" style="color:${s.col}">${s.val}</div>
+      <div class="dc-stat-label">${s.label}</div>
+    </div>`).join('');
+  document.getElementById('detail-card').classList.add('visible');
+});
+
+function closeDetail() { document.getElementById('detail-card').classList.remove('visible'); }
+
+// ── County rankings list ───────────────────────────────────────────────────
+function buildList() {
+  const sorted = [...COUNTIES].sort((a,b) => getVal(b)-getVal(a));
+  const maxV = getVal(sorted[0]);
+  document.getElementById('rank-title').textContent = `Top counties — ${modeLabel(mode)}`;
+  document.getElementById('county-list').innerHTML = sorted.slice(0,10).map(c => {
+    const val = getVal(c), t = val/maxV;
+    const rgb = modeRgb(t, mode);
+    const disp = mode==='stress' ? val.toFixed(1) : val.toLocaleString('sv-SE');
+    return `<div class="county-row">
+      <div class="county-bar-wrap">
+        <span class="county-name">${c.name}</span>
+        <div class="county-bar-bg"><div class="county-bar-fill" style="width:${(t*100).toFixed(0)}%;background:rgb(${rgb})"></div></div>
+      </div>
+      <span class="county-val">${disp}</span>
+    </div>`;
+  }).join('');
+}
+
+// ── Monthly trend chart ───────────────────────────────────────────────────
+function drawTrend() {
+  const ac = document.getElementById('trendCanvas');
+  const actx = ac.getContext('2d');
+  const W=ac.width, H=ac.height;
+  const P={t:14,r:8,b:24,l:46};
+  const cW=W-P.l-P.r, cH=H-P.t-P.b;
+
+  actx.clearRect(0,0,W,H); actx.fillStyle='#071120'; actx.fillRect(0,0,W,H);
+
+  const allVals = [...MONTHLY.bev, ...MONTHLY.phev];
+  const maxY = Math.max(...allVals) * 1.12;
+  const n = MONTHLY.bev.length;
+
+  // Grid
+  [0, 4000, 8000, 12000].forEach(v => {
+    const y = P.t + cH - (v/maxY)*cH;
+    actx.strokeStyle='#0E2040'; actx.lineWidth=0.7; actx.setLineDash([3,4]);
+    actx.beginPath(); actx.moveTo(P.l,y); actx.lineTo(P.l+cW,y); actx.stroke();
+    actx.setLineDash([]);
+    actx.fillStyle='#3A5A7A'; actx.font='9px "IBM Plex Mono"'; actx.textAlign='right';
+    actx.fillText(v===0?'0':(v/1000).toFixed(0)+'k', P.l-4, y+3);
+  });
+
+  // Year separator (Dec/Jan)
+  const sepX = P.l + (11.5/(n-1))*cW;
+  actx.strokeStyle='#1A3A5E'; actx.lineWidth=0.8; actx.setLineDash([4,3]);
+  actx.beginPath(); actx.moveTo(sepX,P.t); actx.lineTo(sepX,P.t+cH); actx.stroke();
+  actx.setLineDash([]);
+  actx.fillStyle='#3A5A7A'; actx.font='9px "IBM Plex Mono"'; actx.textAlign='center';
+  actx.fillText('2026', sepX+18, P.t+10);
+
+  function drawSeries(vals, color, alpha) {
+    const pts = vals.map((v,i) => ({ x: P.l+(i/(n-1))*cW, y: P.t+cH-(v/maxY)*cH }));
+    // Area
+    actx.save();
+    actx.beginPath(); actx.moveTo(pts[0].x, P.t+cH);
+    pts.forEach(p => actx.lineTo(p.x,p.y));
+    actx.lineTo(pts[n-1].x, P.t+cH); actx.closePath();
+    const ag = actx.createLinearGradient(0,P.t,0,P.t+cH);
+    ag.addColorStop(0, color.replace(')',`,${alpha})`).replace('rgb','rgba'));
+    ag.addColorStop(1, color.replace(')',',0.02)').replace('rgb','rgba'));
+    actx.fillStyle = ag; actx.fill(); actx.restore();
+    // Line
+    actx.save(); actx.shadowBlur=8; actx.shadowColor=color;
+    actx.strokeStyle=color; actx.lineWidth=2; actx.lineJoin='round';
+    actx.beginPath(); pts.forEach((p,i) => i===0?actx.moveTo(p.x,p.y):actx.lineTo(p.x,p.y)); actx.stroke();
+    actx.restore();
+    // Dots (quarterly)
+    pts.forEach((p,i) => {
+      if (i%3!==0) return;
+      actx.save(); actx.shadowBlur=10; actx.shadowColor=color;
+      actx.beginPath(); actx.arc(p.x,p.y,3,0,Math.PI*2);
+      actx.fillStyle=color; actx.fill(); actx.restore();
+    });
+  }
+
+  drawSeries(MONTHLY.bev,  'rgb(0,229,255)',  0.16);
+  drawSeries(MONTHLY.phev, 'rgb(168,85,247)', 0.10);
+
+  // X labels
+  const labEl = document.getElementById('trend-xlabels');
+  labEl.style.paddingLeft = P.l+'px'; labEl.style.paddingRight = P.r+'px';
+  labEl.innerHTML = MONTHLY.labels.filter((_,i) => i%3===0).map((l,i) => `<span>${l} '${MONTHLY.years[i*3]}</span>`).join('');
+}
+
+// ── EU comparison chart ───────────────────────────────────────────────────
+function drawEU() {
+  const ac = document.getElementById('euCanvas');
+  const actx = ac.getContext('2d');
+  const W=ac.width, H=ac.height;
+  const P={t:8,r:12,b:8,l:88};
+  const cW=W-P.l-P.r;
+  const rowH = (H-P.t-P.b) / EU.length;
+
+  actx.clearRect(0,0,W,H); actx.fillStyle='#071120'; actx.fillRect(0,0,W,H);
+
+  const maxShare = EU[0].share;
+
+  EU.forEach((d,i) => {
+    const y = P.t + i*rowH;
+    const bW = (d.share/maxShare)*cW;
+    const isS = d.highlight;
+
+    // Bar
+    const r = actx.createLinearGradient(P.l, 0, P.l+bW, 0);
+    r.addColorStop(0, isS ? 'rgba(0,100,220,0.7)' : 'rgba(30,50,100,0.5)');
+    r.addColorStop(1, isS ? 'rgba(0,229,255,0.9)' : 'rgba(60,100,180,0.6)');
+    actx.fillStyle = r;
+    actx.beginPath();
+    actx.roundRect(P.l, y+rowH*0.18, bW, rowH*0.62, 3);
+    actx.fill();
+
+    if (isS) {
+      actx.save(); actx.shadowBlur=10; actx.shadowColor='rgba(0,229,255,0.6)';
+      actx.strokeStyle='rgba(0,229,255,0.35)'; actx.lineWidth=1;
+      actx.beginPath(); actx.roundRect(P.l, y+rowH*0.18, bW, rowH*0.62, 3); actx.stroke();
+      actx.restore();
+    }
+
+    // Country label
+    actx.save();
+    actx.font = isS ? '500 12px "IBM Plex Sans"' : '12px "IBM Plex Sans"';
+    actx.fillStyle = isS ? '#E0F0FF' : '#7A9EC0';
+    actx.textAlign = 'right';
+    actx.fillText(d.country, P.l-6, y+rowH*0.65);
+    actx.restore();
+
+    // Value label
+    actx.save();
+    actx.font = isS ? '500 10px "IBM Plex Mono"' : '10px "IBM Plex Mono"';
+    actx.fillStyle = isS ? '#00E5FF' : '#4A6A90';
+    actx.textAlign = 'left';
+    actx.fillText((d.share*100).toFixed(1)+'%', P.l+bW+6, y+rowH*0.65);
+    actx.restore();
+  });
+}
+
+// ── Mode & tab switching ──────────────────────────────────────────────────
+function setMode(m) {
+  mode = m;
+  ['evs','chargers','buses','lorries'].forEach(id => {
+    document.getElementById('m-'+id).classList.toggle('active', id===m);
+  });
+  const sb = document.getElementById('m-stress');
+  sb.classList.toggle('active', m==='stress');
+  sb.style.color = m==='stress' ? '#FF9500' : '';
+  sb.style.background = m==='stress' ? '#1A1200' : '';
+  buildList();
+}
+
+function setTab(t) {
+  activeTab = t;
+  ['rank','trend','eu'].forEach(id => {
+    document.getElementById('t-'+id).classList.toggle('active', id===t);
+    document.getElementById('panel-'+id).classList.toggle('active', id===t);
+  });
+}
+
+// ── Animation loop ─────────────────────────────────────────────────────────
+function loop() { animF++; drawMap(); requestAnimationFrame(loop); }
+
+buildList();
+drawTrend();
+drawEU();
+loop();
+</script>
